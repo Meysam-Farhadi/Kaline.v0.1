@@ -1,0 +1,65 @@
+<!doctype html><html lang="fa" dir="rtl"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1557c0"><link rel="manifest" href="/static/manifest.json">
+<link rel="apple-touch-icon" href="/static/icon-192.png"><title>مقایسه‌گر قیمت</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f9;color:#172033;font-family:-apple-system,BlinkMacSystemFont,Tahoma,Arial,sans-serif}
+main{max-width:760px;margin:auto;padding:20px 14px 50px}.head{padding:10px 4px 18px}h1{font-size:25px;margin:0 0 7px}.muted{color:#647084;font-size:13px;line-height:1.8}
+.card{background:#fff;border:1px solid #e1e6ef;border-radius:17px;padding:17px;margin:12px 0;box-shadow:0 4px 18px #17203308}
+label{display:block;font-weight:650;font-size:13px;margin:13px 0 7px}input{width:100%;padding:13px;border:1px solid #cbd3df;border-radius:10px;font-size:14px;background:#fff}input.url{direction:ltr;text-align:left}
+button{border:0;border-radius:11px;padding:13px 15px;font-size:14px;font-weight:700;cursor:pointer}
+.primary{background:#1557c0;color:#fff;width:100%;margin-top:15px}.secondary{background:#eaf0fb;color:#174a9e;width:100%;margin-top:9px}.danger{background:#fff0f0;color:#a52a2a;padding:8px 11px}
+.row{display:flex;gap:8px;align-items:center}.row button{white-space:nowrap}.itemhead{display:flex;justify-content:space-between;gap:10px;align-items:center}.itemname{font-weight:700}
+.result{border-top:1px solid #e7ebf1;margin-top:12px;padding-top:12px}.site{padding:10px 0}.site strong{display:block;font-size:13px;margin-bottom:5px}.price{font-size:19px;font-weight:800}.win{background:#e8f7ed;color:#176b37;border-radius:10px;padding:12px;margin-top:10px;font-weight:700;font-size:14px}
+.err{color:#b42318;font-size:12px;line-height:1.7}.small{font-size:11px;color:#778196;word-break:break-all;line-height:1.6}
+#status{margin-top:12px;font-size:13px;color:#475569}.counter{font-size:12px;color:#647084}
+</style></head><body><main>
+<div class="head"><h1>مقایسه‌گر قیمت کالا</h1><div class="muted">برای هر کالا دو لینک از دو فروشگاه ذخیره کنید. می‌توانید بیش از ۱۰۰ کالا اضافه کنید و همه را با یک کلیک مقایسه کنید.</div></div>
+<section class="card">
+<h3 style="margin:0 0 5px">افزودن کالا</h3>
+<label>نام دلخواه کالا (اختیاری)</label><input id="label" placeholder="مثلاً شارژر فندکی LDNIO">
+<label>لینک فروشگاه اول</label><input class="url" id="url1" type="url" placeholder="https://...">
+<label>لینک فروشگاه دوم</label><input class="url" id="url2" type="url" placeholder="https://...">
+<button class="primary" onclick="addProduct()">ذخیره کالا</button><div id="status"></div>
+</section>
+<section class="card">
+<div class="itemhead"><h3 style="margin:0">کالاهای ذخیره‌شده</h3><span class="counter" id="counter">{{ products|length }} کالا</span></div>
+<button class="primary" onclick="compareAll()" id="compareBtn">مقایسه همه کالاها با یک کلیک</button>
+<div id="products">
+{% for p in products %}
+<div class="card" id="p-{{p.id}}" style="box-shadow:none;margin:12px 0 0">
+<div class="itemhead"><span class="itemname">{{ p.label or ('کالا شماره ' ~ p.id) }}</span><button class="danger" onclick="removeProduct({{p.id}})">حذف</button></div>
+<div class="small" style="margin-top:8px">فروشگاه اول: {{p.url1}}<br>فروشگاه دوم: {{p.url2}}</div><div id="result-{{p.id}}"></div></div>
+{% endfor %}
+</div>
+</section>
+<div class="muted">نکته: نتیجه‌ها به ساختار صفحات فروشگاه بستگی دارند. بعضی سایت‌ها قیمت را با JavaScript نمایش می‌دهند یا دسترسی خودکار را می‌بندند. برای آن سایت‌ها ممکن است اتصال اختصاصی لازم باشد. نصب روی آیفون: در Safari گزینه Share و سپس Add to Home Screen را بزنید.</div>
+</main>
+<script>
+const fmt=n=>new Intl.NumberFormat('fa-IR',{maximumFractionDigits:2}).format(n);
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function addProduct(){
+ const label=document.getElementById('label').value.trim(),url1=document.getElementById('url1').value.trim(),url2=document.getElementById('url2').value.trim(),status=document.getElementById('status');
+ status.textContent='در حال ذخیره…';
+ const r=await fetch('/api/products',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({label,url1,url2})});
+ const d=await r.json();if(!r.ok){status.textContent=d.error;return}
+ location.reload();
+}
+async function removeProduct(id){if(!confirm('این کالا حذف شود؟'))return;await fetch('/api/products/'+id,{method:'DELETE'});document.getElementById('p-'+id)?.remove();document.getElementById('counter').textContent=document.querySelectorAll('#products > .card').length+' کالا'}
+async function compareAll(){
+ const btn=document.getElementById('compareBtn');btn.disabled=true;btn.textContent='در حال مقایسه… ممکن است چند دقیقه طول بکشد';
+ try{
+ const r=await fetch('/api/compare',{method:'POST'}),d=await r.json();
+ d.results.forEach(x=>{
+  const el=document.getElementById('result-'+x.id);if(!el)return;
+  const site=(name,p)=>`<div class="site"><strong>${name}</strong>${p.error?`<div class="err">${esc(p.error)}</div>`:`<div class="price">${p.price==null?'قیمت پیدا نشد':fmt(p.price)+' '+esc(p.currency||'')}</div><div class="small">${esc(p.name||'')}</div>`}</div>`;
+  let html='<div class="result">'+site('فروشگاه اول',x.site1)+site('فروشگاه دوم',x.site2);
+  if(x.winner)html+=`<div class="win">${esc(x.winner)} — اختلاف: ${fmt(x.difference)} ${esc(x.site1.currency||x.site2.currency||'')}</div>`;
+  else html+='<div class="err">قیمت هر دو سایت استخراج نشد؛ مقایسه نهایی ممکن نیست.</div>';
+  el.innerHTML=html+'</div>';
+ });
+ }catch(e){alert('خطا در دریافت نتیجه‌ها.')}
+ finally{btn.disabled=false;btn.textContent='مقایسه همه کالاها با یک کلیک'}
+}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/static/sw.js').catch(()=>{});
+</script></body></html>
