@@ -1,17 +1,13 @@
-services:
+        services:
   - type: web
     name: price-compare-iphone
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt
     startCommand: gunicorn app:app
-    disk:
-      name: price-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: DB_PATH
-        value: /var/data/products.db
+        value: /tmp/products.db
       - key: SECRET_KEY
         generateValue: true
       - key: APP_PASSWORD
