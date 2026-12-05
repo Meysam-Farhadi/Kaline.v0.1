@@ -2,8 +2,7 @@ import os, re, json, sqlite3, requests
 from flask import Flask, render_template, request, jsonify, session, redirect, url_for
 from bs4 import BeautifulSoup
 from urllib.parse import urlparse
-
-app = Flask(__name__)
+app = Flask(__name__, template_folder='.')
 app.secret_key = os.environ.get("SECRET_KEY", "change-this-secret-before-deploying")
 DB_PATH = os.environ.get("DB_PATH", "products.db")
 APP_PASSWORD = os.environ.get("APP_PASSWORD", "")
